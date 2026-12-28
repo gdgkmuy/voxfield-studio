@@ -1,0 +1,40 @@
+name: sync-admin-bundle
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/sync-admin-bundle.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Download and extract bundle
+        env:
+          BUNDLE_URL: https://aka.doubaocdn.com/s/Z6pL4UVImL
+        run: |
+          set -euo pipefail
+          curl -fL --retry 3 "$BUNDLE_URL" -o /tmp/voxfield-admin-bundle.tar.gz
+          tar -xzf /tmp/voxfield-admin-bundle.tar.gz -C "$GITHUB_WORKSPACE"
+
+      - name: Commit synced files
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add README.md jtts.html server/voxfield_jtts_admin.py server/voxfield_jtts_server.py server/voxfield-jtts-ctl.sh server/install.sh
+          if git diff --cached --quiet; then
+            echo "No changes to commit."
+            exit 0
+          fi
+          git commit -m "Add jTTS admin console and usage controls"
+          git push origin HEAD:main
