@@ -37,7 +37,6 @@ ENGINE_ROOT = Path(os.getenv("VOXFIELD_JTTS_ENGINE_ROOT", "/opt/jtts"))
 LIB_DIR = Path(os.getenv("VOXFIELD_JTTS_LIB_DIR", str(ENGINE_ROOT / "bin")))
 SYNTH_EXE = Path(os.getenv("VOXFIELD_JTTS_SYNTH_EXE", str(ENGINE_ROOT / "jtts_synth.exe")))
 WINEPREFIX = Path(os.getenv("VOXFIELD_JTTS_WINEPREFIX", str(ENGINE_ROOT / ".wine")))
-SITE_DIR = Path(os.getenv("VOXFIELD_JTTS_SITE_DIR", "/opt/voxfield-jtts/site"))
 TOKEN_FILE = Path(os.getenv("VOXFIELD_JTTS_TOKEN_FILE", "/etc/voxfield-jtts/token"))
 ENABLED_FILE = Path(os.getenv("VOXFIELD_JTTS_ENABLED_FILE", "/etc/voxfield-jtts/enabled"))
 TLS_CERT = os.getenv("VOXFIELD_JTTS_TLS_CERT", "").strip()
@@ -582,9 +581,10 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send_json(503, {"ok": False, "enabled": False})
             return self._send_json(200, {"ok": True, "service": SERVICE_NAME, "version": VERSION})
 
-        # Static website files are public; only the synthesis API requires a token.
+        # The server intentionally hosts no website. The GitHub Pages frontend
+        # calls only the authenticated JSON/audio API.
         if path != "/health" and not re.fullmatch(r"/jobs/[a-f0-9]{32}(/audio)?", path):
-            return self._serve_static(path)
+            return self._send_json(404, {"error": "仅提供 jTTS API；网页前端请使用 GitHub Pages"})
 
         if not self._cors():
             return
@@ -635,7 +635,7 @@ class Handler(BaseHTTPRequestHandler):
                 "ext": job.get("ext"),
             })
 
-        return self._serve_static(path)
+        return self._send_json(404, {"error": "接口不存在"})
 
     def do_POST(self) -> None:  # noqa: N802
         if not self._check_host() or not self._cors():
@@ -669,55 +669,6 @@ class Handler(BaseHTTPRequestHandler):
 
         return self._send_json(202, {"id": jid, "state": "queued"})
 
-    def _serve_static(self, path: str) -> None:
-        if not SITE_DIR.is_dir():
-            return self._send_json(404, {"error": "网站静态目录未部署"})
-        if path == "/":
-            path = "/index.html"
-        target = (SITE_DIR / path.lstrip("/")).resolve()
-        root = SITE_DIR.resolve()
-        if target != root and root not in target.parents:
-            return self._send_json(403, {"error": "非法路径"})
-        if not target.is_file():
-            return self._send_json(404, {"error": "文件不存在"})
-
-        content_types = {
-            ".html": "text/html; charset=utf-8",
-            ".js": "text/javascript; charset=utf-8",
-            ".css": "text/css; charset=utf-8",
-            ".json": "application/json; charset=utf-8",
-            ".txt": "text/plain; charset=utf-8",
-            ".svg": "image/svg+xml",
-            ".png": "image/png",
-            ".jpg": "image/jpeg",
-            ".jpeg": "image/jpeg",
-            ".gif": "image/gif",
-            ".ico": "image/x-icon",
-            ".webp": "image/webp",
-            ".woff": "font/woff",
-            ".woff2": "font/woff2",
-            ".zip": "application/zip",
-        }
-        ctype = content_types.get(target.suffix.lower(), "application/octet-stream")
-        try:
-            body = target.read_bytes()
-        except OSError:
-            return self._send_json(404, {"error": "文件不可读"})
-        self.send_response(200)
-        self._apply_cors()
-        self.send_header("Content-Type", ctype)
-        self.send_header("Content-Length", str(len(body)))
-        self.send_header("Cache-Control", "no-store")
-        self.send_header("X-Content-Type-Options", "nosniff")
-        self.send_header("X-Frame-Options", "DENY")
-        self.send_header("Referrer-Policy", "no-referrer")
-        self.end_headers()
-        try:
-            self.wfile.write(body)
-        except (BrokenPipeError, ConnectionResetError):
-            pass
-
-
 def main() -> None:
     if not ENABLED_FILE.parent.exists():
         ENABLED_FILE.parent.mkdir(parents=True, exist_ok=True)
@@ -737,7 +688,7 @@ def main() -> None:
     httpd = DualProtocolHTTPServer((HOST, PORT), Handler, ssl_context=ssl_context)
     httpd.daemon_threads = True
 
-    log(f"{SERVICE_NAME} {VERSION} listening on {scheme}://{HOST}:{PORT}; site={SITE_DIR}; enabled={feature_enabled()}")
+    log(f"{SERVICE_NAME} {VERSION} API listening on {scheme}://{HOST}:{PORT}; enabled={feature_enabled()}")
     try:
         httpd.serve_forever()
     except KeyboardInterrupt:

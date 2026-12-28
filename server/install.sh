@@ -13,25 +13,20 @@ ETC_DIR="/etc/voxfield-jtts"
 SITE_DIR="$APP_DIR/site"
 PORT="5598"
 
-mkdir -p "$APP_DIR/home" "$SITE_DIR" "$ETC_DIR"
+mkdir -p "$APP_DIR/home" "$ETC_DIR"
 chmod 700 "$ETC_DIR" "$APP_DIR/home"
 
 install -m 0755 "$SCRIPT_DIR/voxfield_jtts_server.py" "$APP_DIR/voxfield_jtts_server.py"
 install -m 0755 "$SCRIPT_DIR/voxfield-jtts-ctl.sh" /usr/local/bin/voxfield-jtts-ctl
 install -m 0644 "$SCRIPT_DIR/voxfield-jtts.service" /etc/systemd/system/voxfield-jtts.service
 
-# Deploy only the static website files owned by this project.
-for file in index.html jtts.html jtts-bridge.zip .nojekyll; do
-  if [[ -f "$SRC_ROOT/$file" ]]; then
-    install -m 0644 "$SRC_ROOT/$file" "$SITE_DIR/$file"
-  fi
-done
+# The server is API-only. Remove the earlier temporary static-site deployment.
+rm -rf -- "$SITE_DIR"
 
 if [[ ! -f "$ETC_DIR/voxfield-jtts.env" ]]; then
   cat > "$ETC_DIR/voxfield-jtts.env" <<'EOF'
 VOXFIELD_JTTS_HOST=0.0.0.0
 VOXFIELD_JTTS_PORT=5598
-VOXFIELD_JTTS_SITE_DIR=/opt/voxfield-jtts/site
 VOXFIELD_JTTS_TOKEN_FILE=/etc/voxfield-jtts/token
 VOXFIELD_JTTS_ENABLED_FILE=/etc/voxfield-jtts/enabled
 VOXFIELD_JTTS_ENGINE_ROOT=/opt/jtts
@@ -100,6 +95,6 @@ echo
 echo "本机健康检查："
 curl -fsS --max-time 5 "http://127.0.0.1:${PORT}/healthz" || true
 echo
-echo "外网地址（NAT 11009 -> 5598）：http://110.42.96.27:11009/"
-echo "HTTPS 入口：https://110.42.96.27:11009/ ；若浏览器提示证书不匹配，需手动信任一次。"
+echo "API 健康检查（NAT 11009 -> 5598）：http://110.42.96.27:11009/healthz"
+echo "网页前端只使用 GitHub Pages；GitHub Pages 为 HTTPS，调用 HTTP API 会被浏览器拦截，必须另行提供受信任 HTTPS 入口。"
 echo "令牌已保存到 $ETC_DIR/token；可用 voxfield-jtts-ctl token 查看。"
