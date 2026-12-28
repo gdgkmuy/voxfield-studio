@@ -10,12 +10,12 @@
 <body>
 <header><div><small>VOXFIELD / NATIVE ENGINE</small><br><strong>声域 · jTTS 专业控制台</strong></div><div class="row"><a href="./index.html">← 返回声域工作台</a><a href="./jtts-bridge.zip" download>下载桥接代码 ↓</a></div></header>
 <main>
-<section class="hero"><span class="tag">jTTS 5.0.1 · JavaFastSynth · 原生参数</span> <span class="tag warn" id="heroStatus">尚未连接授权引擎</span><h1>捷通华声 / 张楠铁路语音</h1><p>原生引擎独立工作室。以官方 JavaFastSynth 开发手册中公开的接口参数为准；不冒充浏览器本地模型，不附带任何厂商二进制、音库或授权文件。</p></section>
+<section class="hero"><span class="tag">jTTS 5.0 · 张楠音库 · 服务器桥接</span> <span class="tag warn" id="heroStatus">尚未连接授权引擎</span><h1>捷通华声 / 张楠铁路语音</h1><p>网站通过独立的受保护桥接服务调用服务器上已授权的 jTTS 引擎；桥接只接受固定参数、令牌和来源校验，不开放服务器文件路径或命令执行。服务器端可随时一键关闭网站合成功能。</p></section>
 <section class="card">
 <div class="split"><h2>01 · 连接已授权 jTTS 服务</h2><span class="tag warn" id="connection">未连接</span></div>
-<div class="grid"><div><label for="endpoint">桥接服务地址（本机默认）</label><input id="endpoint" value="http://127.0.0.1:8767" spellcheck="false"></div><div><label for="token">会话令牌（仅当前页面内存）</label><input id="token" type="password" placeholder="桥接程序启动时显示的令牌"></div></div>
-<div class="row" style="margin-top:12px"><button class="primary" id="connect">检测连接</button><a href="./jtts-bridge.zip" download>下载自建 Windows 桥接包</a><a href="https://speech.aicloud.com/" target="_blank" rel="noopener">厂商在线体验 ↗</a></div>
-<p id="connectResult" class="muted">需要 Windows 下已正确安装、授权并运行的 jTTS 5.0+ 服务与匹配的 32 位 Java JNI。浏览器无法加载 DLL，GitHub Pages 只托管本界面。</p>
+<div class="grid"><div><label for="endpoint">桥接服务地址（从服务器网页打开时可留空）</label><input id="endpoint" value="" placeholder="留空=当前网站同源；也可填 http://110.42.96.27:11009" spellcheck="false"></div><div><label for="token">访问令牌（仅当前页面内存，不写入仓库）</label><input id="token" type="password" placeholder="输入服务器 /etc/voxfield-jtts/token 中的令牌"></div></div>
+<div class="row" style="margin-top:12px"><button class="primary" id="connect">检测连接</button><button type="button" id="useSameOrigin">使用当前网站地址</button><a href="./jtts-bridge.zip" download>下载 Windows 本机桥接包</a><a href="https://speech.aicloud.com/" target="_blank" rel="noopener">厂商在线体验 ↗</a></div>
+<p id="connectResult" class="muted">当前已验证的服务器网页入口为 <code>http://110.42.96.27:11009/</code>，从该地址打开本页时地址可留空。GitHub Pages 是 HTTPS，浏览器会阻止其直接调用 HTTP 接口；如需从 GitHub Pages 直连，必须再配置受信任的 HTTPS 网关或域名。服务器关闭命令：<code>voxfield-jtts-ctl off</code>；重新开启：<code>voxfield-jtts-ctl on</code>。</p>
 </section>
 <div class="layout"><div>
 <section class="card"><div class="split"><h2>02 · 文稿 / 原生文本类型</h2><span class="tag" id="count">0 字符</span></div>
@@ -26,7 +26,7 @@
 </section>
 <section class="card"><div class="split"><h2>03 · 发音人、领域、韵律</h2><span class="tag">原生等级与字符串</span></div>
 <div class="grid" id="voiceFields"></div>
-<p class="muted">“张楠”与“张楠铁路”安装包不等于内部音库 ID。连接后使用服务器配置返回的已安装 ID，或从 jTTS 资源管理中心查询并填入。领域 railway 不是手册确认的预设，不能凭空指定；可输入授权音库实际支持的领域代码。</p>
+<p class="muted">服务器桥接当前已验证张楠音色、通用/定制及服务器已安装领域编号，并支持语速、语调、音量；高级 JNI 标注、背景音和原始编码格式仍保留给 Windows 本机桥接。领域 railway 不是手册确认的预设，不能凭空指定；可输入服务器支持的数字领域代码或 common/custom。</p>
 </section>
 <section class="card"><h2>04 · 文本标记、数字、英文、背景音</h2><div class="grid" id="advancedFields"></div><div class="note" style="margin-top:12px">背景音为已合法安装并有权使用的资源编号；0 表示不添加。它不是声域生成的音乐，也不自动索取或下载任何音乐。</div></section>
 </div><div>
@@ -74,9 +74,10 @@ renderFields();
 let connected=false,busy=false,controller=null,uri=null;
 function status(text,err=false){$('jobStatus').textContent=text;$('jobStatus').className='status '+(err?'error':'good');}
 function setConnected(ok){connected=ok;$('generate').disabled=!ok||busy;$('connection').textContent=ok?'桥接已连接 · 授权待合成验证':'未连接';$('connection').className='tag '+(ok?'':'warn');$('heroStatus').textContent=ok?'桥接在线 · 原生授权待验证':'尚未连接授权引擎';}
-function conn(){const u=new URL($('endpoint').value.trim());if(u.username||u.password||u.search||u.hash||u.pathname!=='/'||!(u.protocol==='https:'||u.protocol==='http:'&&['localhost','127.0.0.1','[::1]'].includes(u.hostname)))throw Error('请输入 HTTPS 服务地址或本机 HTTP 回环地址（不含路径及凭证）。');const token=$('token').value.trim();if(!token)throw Error('请填写桥接程序显示的会话令牌');return{base:u.origin,token};}
+function conn(){const raw=$('endpoint').value.trim()||location.origin;const u=new URL(raw);const localHttp=u.protocol==='http:'&&['localhost','127.0.0.1','[::1]'].includes(u.hostname);const sameOriginHttp=u.protocol==='http:'&&u.host===location.host;if(u.username||u.password||u.search||u.hash||u.pathname!=='/'||!(u.protocol==='https:'||localHttp||sameOriginHttp))throw Error('请输入 HTTPS 服务地址，或本机/同源 HTTP 地址（不含路径及凭证）。');if(location.protocol==='https:'&&u.protocol==='http:')throw Error('HTTPS 网页不能直接调用 HTTP 接口；请从服务器 HTTP 网页打开，或配置受信任 HTTPS 网关。');const token=$('token').value.trim();if(!token)throw Error('请填写服务器桥接令牌');return{base:u.origin,token};}
 async function api(path,options={},signal){const {base,token}=conn();const r=await fetch(base+path,{...options,cache:'no-store',credentials:'omit',headers:{Authorization:'Bearer '+token,...options.headers},signal});if(!r.ok){let msg='HTTP '+r.status;try{msg+=(await r.json()).error||''}catch{}throw Error(msg)}return r;}
-$('connect').onclick=async()=>{$('connect').disabled=true;try{let r=await api('/health'),j=await r.json();if(j.bridge!=='voxfield-jtts')throw Error('该服务不是本桥接 API');setConnected(true);$('connectResult').textContent=j.sdk+' · '+j.nativeStatus;let dl=$('voiceList');dl.replaceChildren();for(const v of ['NULL',...(Array.isArray(j.voices)?j.voices:[])]){let o=document.createElement('option');o.value=v;dl.append(o)}}catch(e){setConnected(false);$('connectResult').textContent='连接失败：'+e.message+'。请确认 Windows 服务已启动、浏览器允许本地网络访问且令牌正确。';}finally{$('connect').disabled=false}};
+$('connect').onclick=async()=>{$('connect').disabled=true;try{let r=await api('/health'),j=await r.json();if(j.bridge!=='voxfield-jtts')throw Error('该服务不是本桥接 API');if(j.enabled===false)throw Error('服务器已关闭网站合成功能，请在服务器执行 voxfield-jtts-ctl on');setConnected(true);$('connectResult').textContent=j.sdk+' · '+j.nativeStatus+' · 已允许音色：'+(Array.isArray(j.voices)?j.voices.join('、'):'张楠');let dl=$('voiceList');dl.replaceChildren();for(const v of ['NULL',...(Array.isArray(j.voices)?j.voices:[])]){let o=document.createElement('option');o.value=v;dl.append(o)}}catch(e){setConnected(false);$('connectResult').textContent='连接失败：'+e.message+'。请确认地址、证书信任、令牌、NAT 映射和服务器开关状态。';}finally{$('connect').disabled=false}};
+$('useSameOrigin').onclick=()=>{$('endpoint').value=location.origin;setConnected(false);};
 for(const key of ['endpoint','token'])$(key).addEventListener('input',()=>setConnected(false));
 function values(){let c={text:$('text').value};for(const k of Object.keys(defaults)){const el=$(k);if(el.type==='number'){if(!el.checkValidity()||!Number.isInteger(Number(el.value)))throw Error('参数 '+k+' 无效');c[k]=Number(el.value);}else c[k]=el.type==='checkbox'?el.checked:el.value.trim();}if(!c.text.trim()||c.text.length>30000)throw Error('请输入 1–30000 字符的文本');return c;}
 function downloadJson(){try{let c=values();delete c.text;let u=URL.createObjectURL(new Blob([JSON.stringify(c,null,2)],{type:'application/json'}));let a=document.createElement('a');a.href=u;a.download='jtts-settings.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}catch(e){status(e.message,true)}}

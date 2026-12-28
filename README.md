@@ -43,3 +43,24 @@ Piper 音色目录来自 [diffusionstudio/piper-voices](https://huggingface.co/d
 - 独立网页 jtts.html 与自行编写的 jtts-bridge.zip，主站有专用入口。对照原厂 JavaFastSynth 手册实现公开参数控件与 Windows JNI 桥接源代码；只发布自有代码，不公开分发原厂 DLL、安装器、音库、许可文件。
 - 已核验原包：网络版约 22.65 MB，JavaFastSynth 0.38 MB（32 位 JNI），张楠 2.82 GB，定制铁路 0.99 GB。原厂安装手册要求许可与授权加密锁。GitHub Pages 不能运行 DLL/JNI；必须在已授权且兼容的 Windows 主机安装平台和音库，再连接本机桥接服务或受保护的 HTTPS 后端。
 - 原生音库 ID、授权及真实音频要由已安装服务提供；未连接时界面明确标注，不能使用其他引擎假冒 jTTS。JS 语法、Python 参数验证、Java 源码与官方 JNI 接口联编已校验，未具备 Windows 原生环境和授权，真实合成尚未验证。
+
+## Ubuntu/Wine 服务器桥接部署（2026-12-29）
+
+服务器上已存在合法部署的 `/opt/jtts`（jTTS 5.0、张楠音库、Wine 前缀和授权注册表），QQ 机器人也在复用同一引擎。为避免影响现有服务，网站桥接使用独立目录、独立系统服务和独立令牌，只以固定参数只读调用现有引擎：
+
+- 网站文件与服务代码：`/opt/voxfield-jtts/`
+- 配置、令牌和证书：`/etc/voxfield-jtts/`
+- systemd 服务：`voxfield-jtts.service`
+- 服务器控制命令：`voxfield-jtts-ctl on|off|status|restart|token|logs`
+- NAT：外网 `11009/tcp` → 内网 `5598/tcp`（复用现有“jtts服务”映射，未改动其他 NAT 规则）
+- 当前已验证入口：`http://110.42.96.27:11009/`，打开 `jtts.html` 后地址留空即同源调用。
+
+安全边界：
+
+- 所有合成接口必须携带随机 Bearer 令牌；令牌只保存在服务器 `/etc/voxfield-jtts/token`，不写入 GitHub 仓库或前端代码。
+- 仅允许 `https://gdgkmuy.github.io` 来源及当前同源页面；校验 Host，限制请求体、文本长度、音频大小、单 IP 频率和全局串行任务数。
+- 不使用 shell，不接受网页传入的服务器路径；Wine、引擎、音库和输出路径全部由服务端固定。临时 WAV 写入 `/dev/shm`，任务结束即删除。
+- 新服务使用独立 systemd 沙箱和 `/opt/voxfield-jtts` 目录；不修改 QQ 机器人、远程控制台、`/opt/qqbot-server`、`/opt/rc` 或 `/opt/jtts` 中的引擎文件。
+- 关闭功能：在服务器执行 `voxfield-jtts-ctl off`，会立即停止并取消开机自启；重新开启执行 `voxfield-jtts-ctl on`。
+
+注意：GitHub Pages 是 HTTPS，浏览器默认禁止 HTTPS 页面调用 HTTP 接口。当前可直接使用服务器托管的 HTTP 网页；若要让 GitHub Pages 直连，需要另行配置带可信证书的 HTTPS 域名/反向代理，不能把令牌硬编码进公开前端。
