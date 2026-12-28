@@ -25,3 +25,6 @@ Piper 音色目录来自 [diffusionstudio/piper-voices](https://huggingface.co/d
 - Abena AI（https://github.com/abenaai/abena-ai-api）：公布 29 个音色，匿名短句获得 22.05kHz PCM WAV，允许跨域。游客字符额度有限，支持手动短句合成。
 - 共享演示禁止批量调用，不自动拆句、不自动重试、不绕过额度，不使用隐蔽网页接口。
 - 网页「官方免密钥体验」增加可核对来源的排查记录，明确标明讯飞、百度、万象、PaddleSpeech、阿里 49 音色云端演示、腾讯 AuK、MesmerTools 等的鉴权、错误或跨域限制。未返回音频的服务不计为已验证可用，不能保证全网无遗漏。
+
+## 2026-12-29 讯飞专项新增：松鼠公共 API
+- 文档：https://code.szfx.top/api/xftts.html 。松鼠 API 公开提供无需密钥的讯飞在线语音合成接口，列出小燕、许久、小萍、小婧、许小宝五个普通话音色。匿名请求小燕生成 2.556 秒、16 kHz 的真实 MP3，接口 JSON 与音频均允许 CORS。不是讯飞官方商业 API；其他发音人以实际返回为准。共享资源保守限制手动短句，音量及语速可在声域处理，未公开的原生音调参数不调用。
