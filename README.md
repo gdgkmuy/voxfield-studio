@@ -13,3 +13,9 @@ Piper 音色目录来自 [diffusionstudio/piper-voices](https://huggingface.co/d
 
 ## 官方免密钥体验
 新增官方体验中心：微软 Speech Studio、腾讯云语音体验中心与 TRTC 文档所指向 Flow TTS、讯飞 AI 百宝箱、百度产品体验、阿里云与 CosyVoice 模型页。用户可复制文稿、打开厂商页面、在厂商允许的条件下获取音频，再将音频直接导入工程对应分段，完成混音和导出。需注意，官方网页可能要求登录或消耗额度，本站不调用未经授权的内部接口。浏览器提供的微软系统语音可直接选择朗读，是否有自然语音取决于设备与浏览器；不能用 Web Speech 直接下载声音。新工程默认 Piper 华言普通话神经音色。
+
+## 第三方免费公共云（非厂商官方 API）
+- LibreTTS：公开文档 https://github.com/LibreSpark/LibreTTS#api-说明；公开服务 https://libretts.is-an.org/api/tts。2026-12-29 实测晓晓、云希返回真实 MP3，无 API Key，允许网页跨域；服务公布目录 1042 条（包括不同模型，非全部逐一验证）。
+- SpeechSter / FreeApi.Pro：公开文档 https://freeapi.pro/speech。晓晓实测返回真实 MP3，支持跨域。公布的 583 个条目有近似/语言/默认映射；本项目仅将 298 个去重后精确匹配的微软发音人列入，不冒充独立真实音色。
+- 慕名 API：公开文档 https://xiaoapi.cn/detail/25，公开接口 https://xiaoapi.cn/v1/zs_tts.php，公布讯飞、百度音色。两种音源均实测未生成音频，因此明确标为实验/当前异常，不默认启用，保留手动调用适配器，仅对服务恢复后的有效音频解码。
+- 第三方服务可能限制或停止服务，文本直接发送至所选第三方，不要输入敏感信息。不会自动切换到别的公共服务或偷偷重试。保留本地模型与正式 API。
