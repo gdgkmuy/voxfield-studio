@@ -65,4 +65,4 @@ Piper 音色目录来自 [diffusionstudio/piper-voices](https://huggingface.co/d
 - 新服务使用独立 systemd 沙箱和 `/opt/voxfield-jtts` 目录；不修改 QQ 机器人、远程控制台、`/opt/qqbot-server`、`/opt/rc` 或 `/opt/jtts` 中的引擎文件。
 - 关闭功能：在服务器执行 `voxfield-jtts-ctl off`，会同时停止并取消 API 与 ngrok 隧道开机自启；重新开启执行 `voxfield-jtts-ctl on`。
 
-GitHub Pages 是 HTTPS，浏览器会阻止它直接调用 `http://110.42.96.27:11009`。当前使用 ngrok 提供浏览器信任的 HTTPS API 入口；前端请求会携带 `ngrok-skip-browser-warning: true` 跳过免费版浏览器提示页。令牌仍由使用者在页面中手动填写，不能硬编码进公开前端。
+GitHub Pages 是 HTTPS，浏览器会阻止它直接调用 `http://110.42.96.27:11009`。当前使用 ngrok 提供浏览器信任的 HTTPS API 入口；API 地址已内置在 `jtts.html` 中，页面不显示地址输入框。前端请求会携带 `ngrok-skip-browser-warning: true` 跳过免费版浏览器提示页。访问令牌仍由使用者在页面中手动填写，不能硬编码进公开前端。

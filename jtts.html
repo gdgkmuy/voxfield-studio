@@ -13,9 +13,9 @@
 <section class="hero"><span class="tag">jTTS 5.0 · 张楠音库 · 服务器桥接</span> <span class="tag warn" id="heroStatus">尚未连接授权引擎</span><h1>捷通华声 / 张楠铁路语音</h1><p>网站通过独立的受保护桥接服务调用服务器上已授权的 jTTS 引擎；桥接只接受固定参数、令牌和来源校验，不开放服务器文件路径或命令执行。服务器端可随时一键关闭网站合成功能。</p></section>
 <section class="card">
 <div class="split"><h2>01 · 连接已授权 jTTS 服务</h2><span class="tag warn" id="connection">未连接</span></div>
-<div class="grid"><div><label for="endpoint">服务器 HTTPS API 地址（GitHub Pages 必填）</label><input id="endpoint" value="" placeholder="https://你的服务器域名或HTTPS网关地址" spellcheck="false"></div><div><label for="token">访问令牌（仅当前页面内存，不写入仓库）</label><input id="token" type="password" placeholder="输入服务器 /etc/voxfield-jtts/token 中的令牌"></div></div>
+<div><label for="token">访问令牌（仅当前页面内存，不写入仓库）</label><input id="token" type="password" placeholder="输入服务器访问令牌" autocomplete="off"></div>
 <div class="row" style="margin-top:12px"><button class="primary" id="connect">检测连接</button><a href="./jtts-bridge.zip" download>下载 Windows 本机桥接包</a><a href="https://speech.aicloud.com/" target="_blank" rel="noopener">厂商在线体验 ↗</a></div>
-<p id="connectResult" class="muted">本页面只部署在 GitHub Pages，服务器不再托管网页。GitHub Pages 是 HTTPS，浏览器会阻止它直接调用 <code>http://110.42.96.27:11009</code>；因此服务器必须提供受信任的 HTTPS API 地址（域名证书或 HTTPS 网关）。服务器关闭命令：<code>voxfield-jtts-ctl off</code>；重新开启：<code>voxfield-jtts-ctl on</code>。</p>
+<p id="connectResult" class="muted" role="status" aria-live="polite"></p>
 </section>
 <div class="layout"><div>
 <section class="card"><div class="split"><h2>02 · 文稿 / 原生文本类型</h2><span class="tag" id="count">0 字符</span></div>
@@ -37,9 +37,6 @@
 <p id="jobStatus" class="status">等待连接。未连接时不会调用其他引擎，也不会生成伪造音频。</p>
 </section>
 <section class="card"><h2>06 · 监听与导出</h2><div class="metric" id="duration">--:--</div><audio id="player" controls hidden></audio><p id="audioInfo" class="muted">尚无原生输出。</p><div class="row"><a id="saveAudio" hidden download>↓ 下载原始合成文件</a><a href="./index.html">打开声域并导入音频 ↗</a></div></section>
-<section class="card"><h2>07 · 官方安装包核验</h2><div class="note">本页只发布自行开发的控制台与桥接代码，不提供厂商安装包的再次分发。网络版文档要求软件加密锁及最终用户许可；RS4 正式授权流程包含许可文件和 USB 加密狗。</div><ul>
-<li>NetworkSolution · 22.65 MB · Windows 原生安装器</li><li>JavaFastSynth · 0.38 MB · 32 位 JNI DLL、Java 接口和 15 页开发手册</li><li>VocLib ZhangNan · 2.82 GB · InstallShield 音库安装包</li><li>VocLib ZhangNan Custom 铁路 · 0.99 GB · 定制音库安装包</li>
-</ul><p class="muted">官方文件目录已核验；未下载完整大音库、未执行安装器。实际发音效果需连接授权主机后测试。</p></section>
 </div></div>
 </main>
 <script>
@@ -74,10 +71,11 @@ renderFields();
 let connected=false,busy=false,controller=null,uri=null;
 function status(text,err=false){$('jobStatus').textContent=text;$('jobStatus').className='status '+(err?'error':'good');}
 function setConnected(ok){connected=ok;$('generate').disabled=!ok||busy;$('connection').textContent=ok?'桥接已连接 · 授权待合成验证':'未连接';$('connection').className='tag '+(ok?'':'warn');$('heroStatus').textContent=ok?'桥接在线 · 原生授权待验证':'尚未连接授权引擎';}
-function conn(){const raw=$('endpoint').value.trim().replace(/\/+$/,'');if(!raw)throw Error('请填写服务器 HTTPS API 地址；GitHub Pages 不能使用同源地址。');const u=new URL(raw);const localHttp=u.protocol==='http:'&&['localhost','127.0.0.1','[::1]'].includes(u.hostname);if(u.username||u.password||u.search||u.hash||u.pathname!=='/'||!(u.protocol==='https:'||localHttp))throw Error('请输入不含路径和凭证的 HTTPS API 地址；仅本机调试可使用 http://127.0.0.1。');if(location.protocol==='https:'&&u.protocol==='http:')throw Error('GitHub Pages 是 HTTPS，不能直接调用 HTTP 接口；请先为服务器配置受信任 HTTPS 入口。');const token=$('token').value.trim();if(!token)throw Error('请填写服务器桥接令牌');return{base:u.origin,token};}
+const API_BASE='https://quotable-debatable-balsamic.ngrok-free.dev';
+function conn(){const token=$('token').value.trim();if(!token)throw Error('请填写服务器访问令牌');return{base:API_BASE,token};}
 async function api(path,options={},signal){const {base,token}=conn();const r=await fetch(base+path,{...options,cache:'no-store',credentials:'omit',headers:{Authorization:'Bearer '+token,'ngrok-skip-browser-warning':'true',...options.headers},signal});if(!r.ok){let msg='HTTP '+r.status;try{msg+=(await r.json()).error||''}catch{}throw Error(msg)}return r;}
-$('connect').onclick=async()=>{$('connect').disabled=true;try{let r=await api('/health'),j=await r.json();if(j.bridge!=='voxfield-jtts')throw Error('该服务不是本桥接 API');if(j.enabled===false)throw Error('服务器已关闭网站合成功能，请在服务器执行 voxfield-jtts-ctl on');setConnected(true);$('connectResult').textContent=j.sdk+' · '+j.nativeStatus+' · 已允许音色：'+(Array.isArray(j.voices)?j.voices.join('、'):'张楠');let dl=$('voiceList');dl.replaceChildren();for(const v of ['NULL',...(Array.isArray(j.voices)?j.voices:[])]){let o=document.createElement('option');o.value=v;dl.append(o)}}catch(e){setConnected(false);$('connectResult').textContent='连接失败：'+e.message+'。请确认地址、证书信任、令牌、NAT 映射和服务器开关状态。';}finally{$('connect').disabled=false}};
-for(const key of ['endpoint','token'])$(key).addEventListener('input',()=>setConnected(false));
+$('connect').onclick=async()=>{$('connect').disabled=true;try{let r=await api('/health'),j=await r.json();if(j.bridge!=='voxfield-jtts')throw Error('该服务不是本桥接 API');if(j.enabled===false)throw Error('服务器已关闭网站合成功能，请在服务器执行 voxfield-jtts-ctl on');setConnected(true);$('connectResult').textContent=j.sdk+' · '+j.nativeStatus+' · 已允许音色：'+(Array.isArray(j.voices)?j.voices.join('、'):'张楠');let dl=$('voiceList');dl.replaceChildren();for(const v of ['NULL',...(Array.isArray(j.voices)?j.voices:[])]){let o=document.createElement('option');o.value=v;dl.append(o)}}catch(e){setConnected(false);$('connectResult').textContent='连接失败：'+e.message+'。请确认令牌、网络和服务器开关状态。';}finally{$('connect').disabled=false}};
+$('token').addEventListener('input',()=>setConnected(false));
 function values(){let c={text:$('text').value};for(const k of Object.keys(defaults)){const el=$(k);if(el.type==='number'){if(!el.checkValidity()||!Number.isInteger(Number(el.value)))throw Error('参数 '+k+' 无效');c[k]=Number(el.value);}else c[k]=el.type==='checkbox'?el.checked:el.value.trim();}if(!c.text.trim()||c.text.length>30000)throw Error('请输入 1–30000 字符的文本');return c;}
 function downloadJson(){try{let c=values();delete c.text;let u=URL.createObjectURL(new Blob([JSON.stringify(c,null,2)],{type:'application/json'}));let a=document.createElement('a');a.href=u;a.download='jtts-settings.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}catch(e){status(e.message,true)}}
 $('saveSettings').onclick=downloadJson;$('defaults').onclick=()=>{for(const [k,v] of Object.entries(defaults)){let e=$(k);if(e.type==='checkbox')e.checked=v;else e.value=v;}status('已恢复表单默认值，未请求原生引擎。')};
