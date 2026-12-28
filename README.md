@@ -28,3 +28,7 @@ Piper 音色目录来自 [diffusionstudio/piper-voices](https://huggingface.co/d
 
 ## 2026-12-29 讯飞专项新增：松鼠公共 API
 - 文档：https://code.szfx.top/api/xftts.html 。松鼠 API 公开提供无需密钥的讯飞在线语音合成接口，列出小燕、许久、小萍、小婧、许小宝五个普通话音色。匿名请求小燕生成 2.556 秒、16 kHz 的真实 MP3，接口 JSON 与音频均允许 CORS。不是讯飞官方商业 API；其他发音人以实际返回为准。共享资源保守限制手动短句，音量及语速可在声域处理，未公开的原生音调参数不调用。
+
+## 2026-12-29 百度专项新增：电子导盲犬 WebSpeech
+- 文档：https://www.eguidedog.net/cn/WebSpeech_cn.php 。公共服务器为非商业网站提供有限量免费服务；商业及政府网站须按项目规定另行取得支持，百度/讯飞上游可能产生额外费用。仅集成文档和页面中列明的百度普通话女声与男声。
+- 验证：女声 SAVEMP3 方式返回 2.016 秒 MP3；男声公开 JavaScript 库的 BASE64 JSONP 传输返回 1.980 秒 MP3；两者 16 kHz，实际波形非静音。原下载地址不提供 CORS，因此使用 WebSpeech 开发库明确实现的跨站 BASE64 回调方法，并在无同源权限的沙箱 iframe 中执行回调，主页面仅接收经过验证的 Base64 音频，不加载第三方脚本到主页面。用户单次手动短句，不自动分段或重复请求。
