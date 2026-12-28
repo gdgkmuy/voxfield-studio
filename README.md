@@ -19,3 +19,9 @@ Piper 音色目录来自 [diffusionstudio/piper-voices](https://huggingface.co/d
 - SpeechSter / FreeApi.Pro：公开文档 https://freeapi.pro/speech。晓晓实测返回真实 MP3，支持跨域。公布的 583 个条目有近似/语言/默认映射；本项目仅将 298 个去重后精确匹配的微软发音人列入，不冒充独立真实音色。
 - 慕名 API：公开文档 https://xiaoapi.cn/detail/25，公开接口 https://xiaoapi.cn/v1/zs_tts.php，公布讯飞、百度音色。两种音源均实测未生成音频，因此明确标为实验/当前异常，不默认启用，保留手动调用适配器，仅对服务恢复后的有效音频解码。
 - 第三方服务可能限制或停止服务，文本直接发送至所选第三方，不要输入敏感信息。不会自动切换到别的公共服务或偷偷重试。保留本地模型与正式 API。
+
+## 2026-12-29 第二轮公共接口排查
+- 阿里通义 Qwen3-TTS 官方开源模型演示（https://huggingface.co/spaces/Qwen/Qwen3-TTS）：公开 Gradio 队列 API，9 个预设音色；实际匿名获得 24kHz、2.46 秒 PCM WAV，支持 GitHub Pages 跨域。不等同于商业云音色；共享 GPU 额度有限。
+- Abena AI（https://github.com/abenaai/abena-ai-api）：公布 29 个音色，匿名短句获得 22.05kHz PCM WAV，允许跨域。游客字符额度有限，支持手动短句合成。
+- 共享演示禁止批量调用，不自动拆句、不自动重试、不绕过额度，不使用隐蔽网页接口。
+- 网页「官方免密钥体验」增加可核对来源的排查记录，明确标明讯飞、百度、万象、PaddleSpeech、阿里 49 音色云端演示、腾讯 AuK、MesmerTools 等的鉴权、错误或跨域限制。未返回音频的服务不计为已验证可用，不能保证全网无遗漏。
