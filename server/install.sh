@@ -19,6 +19,18 @@ chmod 700 "$ETC_DIR" "$APP_DIR/home"
 install -m 0755 "$SCRIPT_DIR/voxfield_jtts_server.py" "$APP_DIR/voxfield_jtts_server.py"
 install -m 0755 "$SCRIPT_DIR/voxfield-jtts-ctl.sh" /usr/local/bin/voxfield-jtts-ctl
 install -m 0644 "$SCRIPT_DIR/voxfield-jtts.service" /etc/systemd/system/voxfield-jtts.service
+install -m 0644 "$SCRIPT_DIR/voxfield-jtts-ngrok.service" /etc/systemd/system/voxfield-jtts-ngrok.service
+
+# Optional HTTPS tunnel. The authtoken is stored separately in /etc/voxfield-jtts/ngrok.yml.
+NGROK_BIN="$APP_DIR/bin/ngrok"
+if [[ ! -x "$NGROK_BIN" ]]; then
+  mkdir -p "$APP_DIR/bin"
+  curl -fL --retry 3 --connect-timeout 15 -o /tmp/voxfield-ngrok.tgz \
+    https://bin.equinox.io/c/bNyj1mQVY4c/ngrok-v3-stable-linux-amd64.tgz
+  tar -xzf /tmp/voxfield-ngrok.tgz -C "$APP_DIR/bin" ngrok
+  chmod 755 "$NGROK_BIN"
+  rm -f /tmp/voxfield-ngrok.tgz
+fi
 
 # The server is API-only. Remove the earlier temporary static-site deployment.
 rm -rf -- "$SITE_DIR"
@@ -35,7 +47,7 @@ VOXFIELD_JTTS_SYNTH_EXE=/opt/jtts/jtts_synth.exe
 VOXFIELD_JTTS_WINEPREFIX=/opt/jtts/.wine
 VOXFIELD_JTTS_ALLOWED_ORIGINS=https://gdgkmuy.github.io
 VOXFIELD_JTTS_ALLOWED_HOSTS=110.42.96.27,172.16.1.51,localhost,127.0.0.1,110-42-96-27.sslip.io
-VOXFIELD_JTTS_ALLOWED_HOST_SUFFIXES=sslip.io
+VOXFIELD_JTTS_ALLOWED_HOST_SUFFIXES=sslip.io,ngrok-free.dev,ngrok-free.app,ngrok.app
 # The same internal port accepts plain HTTP and TLS for the provider gateway.
 VOXFIELD_JTTS_TLS_CERT=/etc/voxfield-jtts/cert.pem
 VOXFIELD_JTTS_TLS_KEY=/etc/voxfield-jtts/key.pem

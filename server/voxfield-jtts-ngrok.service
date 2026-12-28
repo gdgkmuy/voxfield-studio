@@ -1,0 +1,25 @@
+[Unit]
+Description=VOXFIELD jTTS ngrok HTTPS Tunnel (isolated)
+After=network-online.target voxfield-jtts.service
+Wants=network-online.target
+Requires=voxfield-jtts.service
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/opt/voxfield-jtts
+Environment=HOME=/opt/voxfield-jtts/home
+ExecStart=/opt/voxfield-jtts/bin/ngrok http 127.0.0.1:5598 --config /etc/voxfield-jtts/ngrok.yml --log stdout --log-format json
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=20
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/opt/voxfield-jtts
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

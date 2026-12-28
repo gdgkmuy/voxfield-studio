@@ -58,7 +58,10 @@ ALLOWED_HOSTS = {
 }
 ALLOWED_HOST_SUFFIXES = tuple(
     x.strip().lower().lstrip(".")
-    for x in os.getenv("VOXFIELD_JTTS_ALLOWED_HOST_SUFFIXES", "sslip.io").split(",")
+    for x in os.getenv(
+        "VOXFIELD_JTTS_ALLOWED_HOST_SUFFIXES",
+        "sslip.io,ngrok-free.dev,ngrok-free.app,ngrok.app",
+    ).split(",")
     if x.strip()
 )
 
@@ -547,7 +550,7 @@ class Handler(BaseHTTPRequestHandler):
                 "Access-Control-Allow-Origin": origin,
                 "Vary": "Origin",
                 "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-                "Access-Control-Allow-Headers": "Authorization, Content-Type",
+                "Access-Control-Allow-Headers": "Authorization, Content-Type, ngrok-skip-browser-warning",
                 "Access-Control-Expose-Headers": "X-JTTS-Format, Content-Disposition",
             }
         return True

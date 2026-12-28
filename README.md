@@ -50,11 +50,12 @@ Piper 音色目录来自 [diffusionstudio/piper-voices](https://huggingface.co/d
 
 - 服务代码：`/opt/voxfield-jtts/voxfield_jtts_server.py`
 - 配置、令牌和证书：`/etc/voxfield-jtts/`
-- systemd 服务：`voxfield-jtts.service`
-- 服务器控制命令：`voxfield-jtts-ctl on|off|status|restart|token|logs`
+- systemd 服务：`voxfield-jtts.service` 与 `voxfield-jtts-ngrok.service`
+- 服务器控制命令：`voxfield-jtts-ctl on|off|status|url|restart|token|logs`
 - NAT：外网 `11009/tcp` → 内网 `5598/tcp`（复用现有“jtts服务”映射，未改动其他 NAT 规则）
 - 本机健康检查：`http://127.0.0.1:5598/healthz`
 - 公网 HTTP 健康检查：`http://110.42.96.27:11009/healthz`
+- HTTPS 入口：ngrok agent 仅把 `127.0.0.1:5598` 暴露为账号分配的固定 `*.ngrok-free.dev` / `*.ngrok-free.app` 域名；authtoken 保存在 `/etc/voxfield-jtts/ngrok.yml`，不写入仓库。
 
 安全边界：
 
@@ -62,6 +63,6 @@ Piper 音色目录来自 [diffusionstudio/piper-voices](https://huggingface.co/d
 - 仅允许 `https://gdgkmuy.github.io` 来源；校验 Host，限制请求体、文本长度、音频大小、单 IP 频率和全局串行任务数。
 - 不使用 shell，不接受网页传入的服务器路径；Wine、引擎、音库和输出路径全部由服务端固定。临时 WAV 写入 `/dev/shm`，任务结束即删除。
 - 新服务使用独立 systemd 沙箱和 `/opt/voxfield-jtts` 目录；不修改 QQ 机器人、远程控制台、`/opt/qqbot-server`、`/opt/rc` 或 `/opt/jtts` 中的引擎文件。
-- 关闭功能：在服务器执行 `voxfield-jtts-ctl off`，会立即停止并取消开机自启；重新开启执行 `voxfield-jtts-ctl on`。
+- 关闭功能：在服务器执行 `voxfield-jtts-ctl off`，会同时停止并取消 API 与 ngrok 隧道开机自启；重新开启执行 `voxfield-jtts-ctl on`。
 
-GitHub Pages 是 HTTPS，浏览器会阻止它直接调用 `http://110.42.96.27:11009`。要让 Pages 页面直接合成，服务器必须提供浏览器信任的 HTTPS API 入口（域名证书、支持 HTTPS 回源的网关或反向代理）；不能把令牌硬编码进公开前端。
+GitHub Pages 是 HTTPS，浏览器会阻止它直接调用 `http://110.42.96.27:11009`。当前使用 ngrok 提供浏览器信任的 HTTPS API 入口；前端请求会携带 `ngrok-skip-browser-warning: true` 跳过免费版浏览器提示页。令牌仍由使用者在页面中手动填写，不能硬编码进公开前端。
