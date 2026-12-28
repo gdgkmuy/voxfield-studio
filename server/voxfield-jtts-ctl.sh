@@ -20,6 +20,7 @@ VOXFIELD jTTS 网站合成服务控制
   voxfield-jtts-ctl status   查看服务、隧道和本机健康状态
   voxfield-jtts-ctl url      显示当前 ngrok HTTPS 地址
   voxfield-jtts-ctl token    显示网站连接令牌
+  voxfield-jtts-ctl admin-password 显示管理后台初始密码
   voxfield-jtts-ctl logs     跟踪 API 和隧道日志
 EOF
 }
@@ -107,6 +108,15 @@ case "${1:-status}" in
   token)
     cat "$TOKEN_FILE"
     echo
+    ;;
+  admin-password)
+    if [[ -f /etc/voxfield-jtts/admin-password ]]; then
+      cat /etc/voxfield-jtts/admin-password
+      echo
+    else
+      echo "管理后台密码尚未生成；请先启动一次 voxfield-jtts.service。" >&2
+      exit 1
+    fi
     ;;
   logs)
     if tunnel_configured; then

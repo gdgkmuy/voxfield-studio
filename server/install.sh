@@ -17,6 +17,7 @@ mkdir -p "$APP_DIR/home" "$ETC_DIR"
 chmod 700 "$ETC_DIR" "$APP_DIR/home"
 
 install -m 0755 "$SCRIPT_DIR/voxfield_jtts_server.py" "$APP_DIR/voxfield_jtts_server.py"
+install -m 0644 "$SCRIPT_DIR/voxfield_jtts_admin.py" "$APP_DIR/voxfield_jtts_admin.py"
 install -m 0755 "$SCRIPT_DIR/voxfield-jtts-ctl.sh" /usr/local/bin/voxfield-jtts-ctl
 install -m 0644 "$SCRIPT_DIR/voxfield-jtts.service" /etc/systemd/system/voxfield-jtts.service
 install -m 0644 "$SCRIPT_DIR/voxfield-jtts-ngrok.service" /etc/systemd/system/voxfield-jtts-ngrok.service

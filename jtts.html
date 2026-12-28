@@ -10,10 +10,10 @@
 <body>
 <header><div><small>VOXFIELD / NATIVE ENGINE</small><br><strong>声域 · jTTS 专业控制台</strong></div><div class="row"><a href="./index.html">← 返回声域工作台</a><a href="./jtts-bridge.zip" download>下载桥接代码 ↓</a></div></header>
 <main>
-<section class="hero"><span class="tag">jTTS 5.0 · 张楠音库 · 服务器桥接</span> <span class="tag warn" id="heroStatus">尚未连接授权引擎</span><h1>捷通华声 / 张楠铁路语音</h1><p>网站通过独立的受保护桥接服务调用服务器上已授权的 jTTS 引擎；桥接只接受固定参数、令牌和来源校验，不开放服务器文件路径或命令执行。服务器端可随时一键关闭网站合成功能。</p></section>
+<section class="hero"><span class="tag">jTTS 5.0 · 张楠音库 · 服务器桥接</span> <span class="tag warn" id="heroStatus">尚未连接授权引擎</span><h1>捷通华声 / 张楠铁路语音</h1><p>网站通过独立的受保护桥接服务调用服务器上已授权的 jTTS 引擎；桥接只接受固定参数、API 密钥和来源校验，不开放服务器文件路径或命令执行。服务器端可随时一键关闭网站合成功能。</p></section>
 <section class="card">
 <div class="split"><h2>01 · 连接已授权 jTTS 服务</h2><span class="tag warn" id="connection">未连接</span></div>
-<div><label for="token">访问令牌（仅当前页面内存，不写入仓库）</label><input id="token" type="password" placeholder="输入服务器访问令牌" autocomplete="off"></div>
+<div><label for="token">API 密钥（在 jTTS 管理后台创建，仅当前页面内存）</label><input id="token" type="password" placeholder="输入后台创建的 API 密钥" autocomplete="off"></div>
 <div class="row" style="margin-top:12px"><button class="primary" id="connect">检测连接</button><a href="./jtts-bridge.zip" download>下载 Windows 本机桥接包</a><a href="https://speech.aicloud.com/" target="_blank" rel="noopener">厂商在线体验 ↗</a></div>
 <p id="connectResult" class="muted" role="status" aria-live="polite"></p>
 </section>
@@ -72,9 +72,9 @@ let connected=false,busy=false,controller=null,uri=null;
 function status(text,err=false){$('jobStatus').textContent=text;$('jobStatus').className='status '+(err?'error':'good');}
 function setConnected(ok){connected=ok;$('generate').disabled=!ok||busy;$('connection').textContent=ok?'桥接已连接 · 授权待合成验证':'未连接';$('connection').className='tag '+(ok?'':'warn');$('heroStatus').textContent=ok?'桥接在线 · 原生授权待验证':'尚未连接授权引擎';}
 const API_BASE='https://quotable-debatable-balsamic.ngrok-free.dev';
-function conn(){const token=$('token').value.trim();if(!token)throw Error('请填写服务器访问令牌');return{base:API_BASE,token};}
+function conn(){const token=$('token').value.trim();if(!token)throw Error('请填写 API 密钥');return{base:API_BASE,token};}
 async function api(path,options={},signal){const {base,token}=conn();const r=await fetch(base+path,{...options,cache:'no-store',credentials:'omit',headers:{Authorization:'Bearer '+token,'ngrok-skip-browser-warning':'true',...options.headers},signal});if(!r.ok){let msg='HTTP '+r.status;try{msg+=(await r.json()).error||''}catch{}throw Error(msg)}return r;}
-$('connect').onclick=async()=>{$('connect').disabled=true;try{let r=await api('/health'),j=await r.json();if(j.bridge!=='voxfield-jtts')throw Error('该服务不是本桥接 API');if(j.enabled===false)throw Error('服务器已关闭网站合成功能，请在服务器执行 voxfield-jtts-ctl on');setConnected(true);$('connectResult').textContent=j.sdk+' · '+j.nativeStatus+' · 已允许音色：'+(Array.isArray(j.voices)?j.voices.join('、'):'张楠');let dl=$('voiceList');dl.replaceChildren();for(const v of ['NULL',...(Array.isArray(j.voices)?j.voices:[])]){let o=document.createElement('option');o.value=v;dl.append(o)}}catch(e){setConnected(false);$('connectResult').textContent='连接失败：'+e.message+'。请确认令牌、网络和服务器开关状态。';}finally{$('connect').disabled=false}};
+$('connect').onclick=async()=>{$('connect').disabled=true;try{let r=await api('/health'),j=await r.json();if(j.bridge!=='voxfield-jtts')throw Error('该服务不是本桥接 API');if(j.enabled===false)throw Error('服务器已关闭网站合成功能，请在服务器执行 voxfield-jtts-ctl on');setConnected(true);$('connectResult').textContent=j.sdk+' · '+j.nativeStatus+' · 已允许音色：'+(Array.isArray(j.voices)?j.voices.join('、'):'张楠');let dl=$('voiceList');dl.replaceChildren();for(const v of ['NULL',...(Array.isArray(j.voices)?j.voices:[])]){let o=document.createElement('option');o.value=v;dl.append(o)}}catch(e){setConnected(false);$('connectResult').textContent='连接失败：'+e.message+'。请确认 API 密钥、网络和服务器开关状态。';}finally{$('connect').disabled=false}};
 $('token').addEventListener('input',()=>setConnected(false));
 function values(){let c={text:$('text').value};for(const k of Object.keys(defaults)){const el=$(k);if(el.type==='number'){if(!el.checkValidity()||!Number.isInteger(Number(el.value)))throw Error('参数 '+k+' 无效');c[k]=Number(el.value);}else c[k]=el.type==='checkbox'?el.checked:el.value.trim();}if(!c.text.trim()||c.text.length>30000)throw Error('请输入 1–30000 字符的文本');return c;}
 function downloadJson(){try{let c=values();delete c.text;let u=URL.createObjectURL(new Blob([JSON.stringify(c,null,2)],{type:'application/json'}));let a=document.createElement('a');a.href=u;a.download='jtts-settings.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}catch(e){status(e.message,true)}}

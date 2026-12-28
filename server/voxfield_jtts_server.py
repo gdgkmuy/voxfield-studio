@@ -30,6 +30,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlsplit
 
+import voxfield_jtts_admin as admin_mod
+
 VERSION = "1.0.0"
 SERVICE_NAME = "voxfield-jtts"
 
@@ -178,6 +180,12 @@ def read_token() -> str:
 
 
 TOKEN = read_token()
+
+ADMIN = admin_mod.AdminManager(
+    db_path=os.getenv("VOXFIELD_JTTS_DB_PATH", "/etc/voxfield-jtts/voxfield-jtts.db"),
+    token_file=TOKEN_FILE,
+    admin_password_file=Path("/etc/voxfield-jtts/admin-password"),
+)
 
 
 def read_serial() -> str:
@@ -415,7 +423,7 @@ class JobManager:
         for jid in expired:
             self.jobs.pop(jid, None)
 
-    def submit(self, req: dict) -> str:
+    def submit(self, req: dict, usage_id: int) -> str:
         with self.lock:
             self.cleanup_locked()
             active = sum(job["state"] in {"queued", "running"} for job in self.jobs.values())
@@ -430,11 +438,12 @@ class JobManager:
                 "error": None,
                 "ext": "wav",
                 "mime": "audio/wav",
+                "usage_id": usage_id,
             }
-        self.executor.submit(self._run, jid, req)
+        self.executor.submit(self._run, jid, req, usage_id)
         return jid
 
-    def _run(self, jid: str, req: dict) -> None:
+    def _run(self, jid: str, req: dict, usage_id: int) -> None:
         with self.lock:
             if jid in self.jobs:
                 self.jobs[jid]["state"] = "running"
@@ -443,11 +452,13 @@ class JobManager:
             with self.lock:
                 if jid in self.jobs:
                     self.jobs[jid].update(state="complete", audio=audio)
+            ADMIN.finish_usage(usage_id, len(audio), "complete")
         except Exception as exc:  # noqa: BLE001 - job must return error to client
             log(f"synthesis error job={jid}: {type(exc).__name__}: {str(exc)[:240]}")
             with self.lock:
                 if jid in self.jobs:
                     self.jobs[jid].update(state="error", error=str(exc)[:500])
+            ADMIN.finish_usage(usage_id, 0, "error", str(exc)[:500])
 
     def get(self, jid: str) -> dict | None:
         with self.lock:
@@ -515,6 +526,15 @@ class Handler(BaseHTTPRequestHandler):
     def _client_ip(self) -> str:
         return self.client_address[0] if self.client_address else "unknown"
 
+    def _forwarded_ip(self) -> str:
+        # ngrok is a local reverse proxy; only trust X-Forwarded-For from loopback.
+        peer = self._client_ip()
+        if peer in {"127.0.0.1", "::1"}:
+            forwarded = self.headers.get("X-Forwarded-For", "")
+            if forwarded:
+                return forwarded.split(",", 1)[0].strip()[:64] or peer
+        return peer
+
     def _apply_cors(self) -> None:
         for key, value in getattr(self, "cors_headers", {}).items():
             self.send_header(key, value)
@@ -555,11 +575,8 @@ class Handler(BaseHTTPRequestHandler):
             }
         return True
 
-    def _authorized(self) -> bool:
-        header = self.headers.get("Authorization", "")
-        if not header.startswith("Bearer "):
-            return False
-        return secrets.compare_digest(header[7:], TOKEN)
+    def _auth_context(self) -> dict | None:
+        return ADMIN.authenticate_api_key(self.headers.get("Authorization", ""), self._forwarded_ip())
 
     def _check_host(self) -> bool:
         if host_allowed(self.headers.get("Host")):
@@ -579,20 +596,25 @@ class Handler(BaseHTTPRequestHandler):
         if not self._check_host():
             return
         path = urlsplit(self.path).path
+        if path == "/admin" or path.startswith("/admin/"):
+            if ADMIN.handle_get(self, path):
+                return
+
         if path == "/healthz":
             if not feature_enabled():
                 return self._send_json(503, {"ok": False, "enabled": False})
             return self._send_json(200, {"ok": True, "service": SERVICE_NAME, "version": VERSION})
 
-        # The server intentionally hosts no website. The GitHub Pages frontend
-        # calls only the authenticated JSON/audio API.
+        # The public studio frontend is hosted on GitHub Pages. The server also
+        # hosts the isolated /admin management console and JSON/audio API.
         if path != "/health" and not re.fullmatch(r"/jobs/[a-f0-9]{32}(/audio)?", path):
-            return self._send_json(404, {"error": "仅提供 jTTS API；网页前端请使用 GitHub Pages"})
+            return self._send_json(404, {"error": "仅提供 jTTS API 与 /admin 管理后台"})
 
         if not self._cors():
             return
-        if not self._authorized():
-            return self._send_json(401, {"error": "缺少或无效的访问令牌"})
+        auth_context = self._auth_context()
+        if not auth_context:
+            return self._send_json(401, {"error": "缺少或无效的 API 密钥"})
         if not RATE_LIMITER.allow(self._client_ip(), GET_RATE_LIMIT, GET_RATE_WINDOW_SEC):
             return self._send_json(429, {"error": "请求过于频繁"})
 
@@ -641,19 +663,29 @@ class Handler(BaseHTTPRequestHandler):
         return self._send_json(404, {"error": "接口不存在"})
 
     def do_POST(self) -> None:  # noqa: N802
-        if not self._check_host() or not self._cors():
+        if not self._check_host():
             return
-        if not self._authorized():
-            return self._send_json(401, {"error": "缺少或无效的访问令牌"})
+        path = urlsplit(self.path).path
+        if path.startswith("/admin/"):
+            if path == "/admin/api/login" and not RATE_LIMITER.allow(self._client_ip(), 10, 60):
+                return self._send_json(429, {"error": "登录尝试过于频繁，请稍后再试"})
+            if ADMIN.handle_post(self, path):
+                return
+
+        if not self._cors():
+            return
+        auth_context = self._auth_context()
+        if not auth_context:
+            return self._send_json(401, {"error": "缺少或无效的 API 密钥"})
         if not feature_enabled():
             return self._send_json(503, {"error": "jTTS 网站合成功能已在服务器关闭"})
         if not RATE_LIMITER.allow(self._client_ip(), POST_RATE_LIMIT, POST_RATE_WINDOW_SEC):
             return self._send_json(429, {"error": "合成请求过于频繁，请稍后再试"})
 
-        path = urlsplit(self.path).path
         if path != "/jobs":
             return self._send_json(404, {"error": "路径不存在"})
 
+        usage_id = None
         try:
             length = int(self.headers.get("Content-Length", "0"))
             if length <= 0 or length > MAX_BODY_BYTES:
@@ -661,12 +693,25 @@ class Handler(BaseHTTPRequestHandler):
             raw = self.rfile.read(length)
             payload = json.loads(raw.decode("utf-8"))
             req = validate_request(payload)
-            jid = JOBS.submit(req)
+            try:
+                usage_id = ADMIN.reserve_usage(auth_context, len(req["text"]), self._forwarded_ip())
+            except PermissionError as exc:
+                return self._send_json(403, {"error": str(exc)})
+            except admin_mod.QuotaError as exc:
+                return self._send_json(429, {"error": str(exc)})
+            jid = JOBS.submit(req, usage_id)
+            ADMIN.attach_job(usage_id, jid)
         except (ValueError, json.JSONDecodeError) as exc:
+            if usage_id is not None:
+                ADMIN.refund_usage(usage_id)
             return self._send_json(400, {"error": str(exc)})
         except RuntimeError as exc:
+            if usage_id is not None:
+                ADMIN.refund_usage(usage_id)
             return self._send_json(429, {"error": str(exc)})
         except Exception as exc:  # noqa: BLE001
+            if usage_id is not None:
+                ADMIN.refund_usage(usage_id)
             log(f"post error: {type(exc).__name__}: {str(exc)[:240]}")
             return self._send_json(500, {"error": "服务器内部错误"})
 

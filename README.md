@@ -44,25 +44,41 @@ Piper 音色目录来自 [diffusionstudio/piper-voices](https://huggingface.co/d
 - 已核验原包：网络版约 22.65 MB，JavaFastSynth 0.38 MB（32 位 JNI），张楠 2.82 GB，定制铁路 0.99 GB。原厂安装手册要求许可与授权加密锁。GitHub Pages 不能运行 DLL/JNI；必须在已授权且兼容的 Windows 主机安装平台和音库，再连接本机桥接服务或受保护的 HTTPS 后端。
 - 原生音库 ID、授权及真实音频要由已安装服务提供；未连接时界面明确标注，不能使用其他引擎假冒 jTTS。JS 语法、Python 参数验证、Java 源码与官方 JNI 接口联编已校验，未具备 Windows 原生环境和授权，真实合成尚未验证。
 
-## Ubuntu/Wine 服务器 API 桥接（2026-12-29）
+## Ubuntu/Wine 服务器 API 桥接与管理后台（2026-12-29）
 
-服务器上已存在合法部署的 `/opt/jtts`（jTTS 5.0、张楠音库、Wine 前缀和授权注册表），QQ 机器人也在复用同一引擎。网站前端只部署在 GitHub Pages；服务器不再托管网页，只运行独立的 jTTS API/控制服务：
+服务器上已存在合法部署的 `/opt/jtts`（jTTS 5.0、张楠音库、Wine 前缀和授权注册表），QQ 机器人也在复用同一引擎。网站前端只部署在 GitHub Pages；服务器不再托管控制台网页，只运行独立的 jTTS API、SQLite 管理后台和 HTTPS 隧道：
 
-- 服务代码：`/opt/voxfield-jtts/voxfield_jtts_server.py`
-- 配置、令牌和证书：`/etc/voxfield-jtts/`
+- API 服务：`/opt/voxfield-jtts/voxfield_jtts_server.py`
+- 管理后台模块：`/opt/voxfield-jtts/voxfield_jtts_admin.py`
+- 配置、密钥、管理员密码和数据库：`/etc/voxfield-jtts/`
+- SQLite 数据库：`/etc/voxfield-jtts/voxfield-jtts.db`（权限 600）
 - systemd 服务：`voxfield-jtts.service` 与 `voxfield-jtts-ngrok.service`
-- 服务器控制命令：`voxfield-jtts-ctl on|off|status|url|restart|token|logs`
+- 服务器控制命令：`voxfield-jtts-ctl on|off|status|url|restart|token|admin-password|logs`
 - NAT：外网 `11009/tcp` → 内网 `5598/tcp`（复用现有“jtts服务”映射，未改动其他 NAT 规则）
 - 本机健康检查：`http://127.0.0.1:5598/healthz`
 - 公网 HTTP 健康检查：`http://110.42.96.27:11009/healthz`
 - HTTPS 入口：ngrok agent 仅把 `127.0.0.1:5598` 暴露为账号分配的固定 `*.ngrok-free.dev` / `*.ngrok-free.app` 域名；authtoken 保存在 `/etc/voxfield-jtts/ngrok.yml`，不写入仓库。
 
+### jTTS 管理后台
+
+管理后台路径为 `/admin`，当前公网地址：`https://quotable-debatable-balsamic.ngrok-free.dev/admin`。ngrok 免费版首次用浏览器打开时可能出现安全提示页，点击继续访问即可；页面内 API 请求会自动携带 `ngrok-skip-browser-warning: true`。
+
+- 默认管理员用户名：`admin`。
+- 初始管理员密码由服务器首次启动随机生成，只保存在 `/etc/voxfield-jtts/admin-password`（权限 600）；在服务器执行 `voxfield-jtts-ctl admin-password` 查看，不要写入仓库、截图或聊天记录。
+- 支持管理员登录、会话 Cookie、CSRF 校验和管理员改密。
+- 支持用户管理：创建、停用、删除用户，设置请求次数配额和字符数配额。
+- 支持 API 密钥管理：为用户创建、停用、删除密钥；数据库只保存 SHA-256 哈希和前缀，完整密钥仅在创建成功时显示一次。
+- 支持用量统计：请求次数、字符数、音频字节数、今日用量、最近调用记录、状态、错误信息、来源 IP 和任务 ID。
+- 配额在提交合成任务前预留；任务完成后按实际文本字符数和音频字节数回写。超额请求返回 `429`，不会调用引擎。
+- 旧的静态 Bearer Token 已自动迁移为 `github-pages` 用户下的 `legacy-server-token` 密钥，旧令牌仍可用于 API；可在后台停用或删除。
+
 安全边界：
 
-- 所有合成接口必须携带随机 Bearer 令牌；令牌只保存在服务器 `/etc/voxfield-jtts/token`，不写入 GitHub 仓库或前端代码。
+- 所有合成接口必须携带后台创建的 Bearer API 密钥；密钥只在创建时展示一次，数据库不保存明文。
 - 仅允许 `https://gdgkmuy.github.io` 来源；校验 Host，限制请求体、文本长度、音频大小、单 IP 频率和全局串行任务数。
+- 管理后台写操作要求管理员会话和 `X-CSRF-Token`；管理接口不接受普通 API 密钥代替管理员登录。
 - 不使用 shell，不接受网页传入的服务器路径；Wine、引擎、音库和输出路径全部由服务端固定。临时 WAV 写入 `/dev/shm`，任务结束即删除。
 - 新服务使用独立 systemd 沙箱和 `/opt/voxfield-jtts` 目录；不修改 QQ 机器人、远程控制台、`/opt/qqbot-server`、`/opt/rc` 或 `/opt/jtts` 中的引擎文件。
 - 关闭功能：在服务器执行 `voxfield-jtts-ctl off`，会同时停止并取消 API 与 ngrok 隧道开机自启；重新开启执行 `voxfield-jtts-ctl on`。
 
-GitHub Pages 是 HTTPS，浏览器会阻止它直接调用 `http://110.42.96.27:11009`。当前使用 ngrok 提供浏览器信任的 HTTPS API 入口；API 地址已内置在 `jtts.html` 中，页面不显示地址输入框。前端请求会携带 `ngrok-skip-browser-warning: true` 跳过免费版浏览器提示页。访问令牌仍由使用者在页面中手动填写，不能硬编码进公开前端。
+GitHub Pages 是 HTTPS，浏览器会阻止它直接调用 `http://110.42.96.27:11009`。当前使用 ngrok 提供浏览器信任的 HTTPS API 入口；API 地址已内置在 `jtts.html` 中，页面不显示地址输入框。前端只要求使用者填写后台创建的 API 密钥，不能硬编码进公开前端。
