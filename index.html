@@ -302,6 +302,14 @@ body:not([data-prism-view="studio"]) .top .panel-tune{display:inline-flex}
  body:not([data-prism-view="studio"]) .top .panel-tune{display:none}
 }
 
+
+/* Prevent closing drawers from intercepting clicks during their exit animation. */
+.side,.panel-scrim{pointer-events:none}
+.nav-open .side,.nav-open .panel-scrim,.tune-open .panel-scrim{pointer-events:auto}
+body:not([data-prism-view="studio"]) .inspector{pointer-events:none}
+body.tune-open:not([data-prism-view="studio"]) .inspector{pointer-events:auto}
+@media(max-width:900px){body[data-prism-view="studio"] .inspector{pointer-events:none}body.tune-open[data-prism-view="studio"] .inspector{pointer-events:auto}}
+
 </style>
 </head>
 <body><div class="prism-atmos" aria-hidden="true"></div>
